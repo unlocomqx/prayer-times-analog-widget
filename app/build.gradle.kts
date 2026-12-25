@@ -1,6 +1,13 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+val signing = Properties().apply {
+    val file = File(System.getProperty("user.home"), ".android/prayer-clock/signing.properties")
+    if (file.exists()) file.inputStream().use(::load)
 }
 
 android {
@@ -13,6 +20,21 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+    }
+
+    signingConfigs {
+        if (signing.isNotEmpty()) create("release") {
+            storeFile = file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("password")
+            keyAlias = "prayer-clock"
+            keyPassword = signing.getProperty("password")
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     compileOptions {
