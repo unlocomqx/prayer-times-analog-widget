@@ -119,7 +119,12 @@ class SettingsActivity : Activity() {
         content.addView(toggle(R.string.hanafi_asr, store.hanafiAsr, store::setHanafiAsr))
 
         content.addView(heading(R.string.adjust_minutes))
-        Prayer.entries.forEach { content.addView(offsetRow(it)) }
+        Prayer.entries.forEach {
+            content.addView(
+                offsetRow(it),
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) },
+            )
+        }
 
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
