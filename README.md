@@ -22,3 +22,7 @@ Open **Prayer Clock**, set your location, then tap **Add to home screen**.
 Location is saved once. Tap **Use my location** again after travelling.
 
 Prayer times use [Adhan](https://github.com/batoulapps/adhan-java). Check them against your local mosque and adjust if needed.
+
+## License
+
+[MIT](LICENSE)
