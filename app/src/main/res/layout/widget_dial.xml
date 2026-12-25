@@ -11,10 +11,20 @@
         android:importantForAccessibility="no"
         android:scaleType="fitCenter" />
 
+    <ImageView
+        android:id="@+id/dial_night"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
     <AnalogClock
+        android:id="@+id/clock"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:dial="@drawable/clock_dial"
         android:hand_hour="@drawable/hand_hour"
-        android:hand_minute="@drawable/hand_minute" />
+        android:hand_minute="@drawable/hand_minute"
+        android:hand_second="@drawable/hand_second" />
 </FrameLayout>

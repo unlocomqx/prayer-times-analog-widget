@@ -6,28 +6,33 @@ import com.batoulapps.adhan.Coordinates
 import com.batoulapps.adhan.Madhab
 import com.batoulapps.adhan.PrayerTimes
 import com.batoulapps.adhan.data.DateComponents
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
-enum class Prayer(val label: String) {
-    FAJR("Fajr"), DHUHR("Dhuhr"), ASR("Asr"), MAGHRIB("Maghrib"), ISHA("Isha")
+enum class Prayer(val label: Int, val badge: Int) {
+    FAJR(R.string.fajr, R.string.fajr_badge),
+    DHUHR(R.string.dhuhr, R.string.dhuhr_badge),
+    ASR(R.string.asr, R.string.asr_badge),
+    MAGHRIB(R.string.maghrib, R.string.maghrib_badge),
+    ISHA(R.string.isha, R.string.isha_badge),
 }
 
-enum class Method(val label: String, val parameters: () -> CalculationParameters) {
-    MWL("Muslim World League", { CalculationMethod.MUSLIM_WORLD_LEAGUE.parameters }),
-    TUNISIA("Tunisia (18° / 18°)", { CalculationParameters(18.0, 18.0) }),
-    EGYPT("Egyptian Authority", { CalculationMethod.EGYPTIAN.parameters }),
-    UMM_AL_QURA("Umm al-Qura, Makkah", { CalculationMethod.UMM_AL_QURA.parameters }),
-    KARACHI("Karachi", { CalculationMethod.KARACHI.parameters }),
-    ISNA("North America (ISNA)", { CalculationMethod.NORTH_AMERICA.parameters }),
-    DUBAI("Dubai", { CalculationMethod.DUBAI.parameters }),
-    KUWAIT("Kuwait", { CalculationMethod.KUWAIT.parameters }),
-    QATAR("Qatar", { CalculationMethod.QATAR.parameters }),
-    SINGAPORE("Singapore", { CalculationMethod.SINGAPORE.parameters }),
-    MOONSIGHTING("Moonsighting Committee", { CalculationMethod.MOON_SIGHTING_COMMITTEE.parameters });
+enum class Method(val label: Int, val parameters: () -> CalculationParameters) {
+    MWL(R.string.method_mwl, { CalculationMethod.MUSLIM_WORLD_LEAGUE.parameters }),
+    TUNISIA(R.string.method_tunisia, { CalculationParameters(18.0, 18.0) }),
+    EGYPT(R.string.method_egypt, { CalculationMethod.EGYPTIAN.parameters }),
+    UMM_AL_QURA(R.string.method_umm_al_qura, { CalculationMethod.UMM_AL_QURA.parameters }),
+    KARACHI(R.string.method_karachi, { CalculationMethod.KARACHI.parameters }),
+    ISNA(R.string.method_isna, { CalculationMethod.NORTH_AMERICA.parameters }),
+    DUBAI(R.string.method_dubai, { CalculationMethod.DUBAI.parameters }),
+    KUWAIT(R.string.method_kuwait, { CalculationMethod.KUWAIT.parameters }),
+    QATAR(R.string.method_qatar, { CalculationMethod.QATAR.parameters }),
+    SINGAPORE(R.string.method_singapore, { CalculationMethod.SINGAPORE.parameters }),
+    MOONSIGHTING(R.string.method_moonsighting, { CalculationMethod.MOON_SIGHTING_COMMITTEE.parameters });
 
     companion object {
         fun forZone(zone: ZoneId) = if (zone.id == "Africa/Tunis") TUNISIA else MWL
@@ -77,3 +82,6 @@ fun scheduleAt(now: ZonedDateTime, settings: Settings): Schedule? {
     val current = all.lastOrNull { it.time <= now } ?: return null
     return Schedule(today, current, next)
 }
+
+fun minutesRemaining(now: ZonedDateTime, until: ZonedDateTime): Long =
+    (Duration.between(now, until).toMillis() + 59_999) / 60_000

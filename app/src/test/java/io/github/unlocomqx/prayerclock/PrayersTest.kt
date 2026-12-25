@@ -44,4 +44,21 @@ class PrayersTest {
         assertEquals(base[2].time.plusMinutes(5), shifted[2].time)
         assertEquals(base[1], shifted[1])
     }
+
+    @Test
+    fun crowdedBadgesSpreadApartAcrossTwelve() {
+        val spread = spread(listOf(358f, 2f, 100f), 11.5f)
+        assertEquals(354.25f, spread[0], 0.1f)
+        assertEquals(5.75f, spread[1], 0.1f)
+        assertEquals(100f, spread[2], 0.1f)
+    }
+
+    @Test
+    fun remainingRoundsUpToWholeMinutes() {
+        val prayer = date.atTime(18, 41).atZone(zone)
+        assertEquals(17L, minutesRemaining(prayer.minusMinutes(17), prayer))
+        assertEquals(17L, minutesRemaining(prayer.minusMinutes(17).plusSeconds(30), prayer))
+        assertEquals(60L, minutesRemaining(prayer.minusMinutes(60), prayer))
+        assertEquals(665L, minutesRemaining(prayer.minusMinutes(665), prayer))
+    }
 }

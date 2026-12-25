@@ -1,31 +1,32 @@
 package io.github.unlocomqx.prayerclock
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import java.time.Duration
 import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-object DialRenderer {
-    val FACE = Color.parseColor("#10243A")
-    val RING = Color.parseColor("#29425C")
-    val MUTED = Color.parseColor("#A9BBCD")
-    val IVORY = Color.parseColor("#F4F1E8")
-    val GOLD = Color.parseColor("#F2BE5C")
+data class Caption(val title: String, val value: String, val hourHand: Float)
 
+object DialRenderer {
     private const val SIZE = 640
     private const val CENTER = SIZE / 2f
-    private const val RING_RADIUS = CENTER * 0.86f
-    private const val INNER_RADIUS = CENTER * 0.66f
-    private const val BADGE = CENTER * 0.088f
+    private const val RING_RADIUS = CENTER * 0.81f
+    private const val BADGE_BORDER = 12f
+    private const val BADGE_SPACING = 11.5f
+    private const val BADGE = CENTER * 0.076f
 
-    fun render(schedule: Schedule?, formatTime: (ZonedDateTime) -> String): Bitmap {
+    fun render(
+        context: Context, palette: Palette, schedule: Schedule?, showNumbers: Boolean, caption: Caption?,
+    ): Bitmap {
         val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -35,72 +36,117 @@ object DialRenderer {
         }
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
 
-        canvas.drawCircle(CENTER, CENTER, CENTER, fill.apply { color = FACE })
-        canvas.drawCircle(CENTER, CENTER, RING_RADIUS, stroke.apply { color = RING; strokeWidth = 6f })
-
-        for (hour in 0 until 12) {
-            val major = hour % 3 == 0
-            stroke.color = if (major) IVORY else MUTED
-            stroke.strokeWidth = if (major) 8f else 4f
-            val (x1, y1) = point(hour * 30f, CENTER * 0.73f)
-            val (x2, y2) = point(hour * 30f, CENTER * if (major) 0.64f else 0.68f)
+        fun tick(angle: Float, color: Int, width: Float) {
+            stroke.color = color
+            stroke.strokeWidth = width
+            val (x1, y1) = point(angle, CENTER * 0.975f)
+            val (x2, y2) = point(angle, CENTER * 0.935f)
             canvas.drawLine(x1, y1, x2, y2, stroke)
         }
 
+        fun centered(label: String, x: Float, y: Float) =
+            canvas.drawText(label, x, y - (text.ascent() + text.descent()) / 2, text)
+
+        canvas.drawCircle(CENTER, CENTER, CENTER, fill.apply { color = palette.face })
+        for (minute in 0 until 60) {
+            if (minute % 5 == 0) tick(minute * 6f, palette.ink, 6f) else tick(minute * 6f, palette.tick, 4f)
+        }
+        if (schedule != null) {
+            stroke.color = palette.accent
+            stroke.strokeWidth = 8f
+            val start = angle(schedule.current.time)
+            canvas.drawArc(
+                CENTER - RING_RADIUS, CENTER - RING_RADIUS, CENTER + RING_RADIUS, CENTER + RING_RADIUS,
+                start - 90f, sweep(schedule), false, stroke,
+            )
+        }
+        val markers = schedule?.run { today.map { if (it.prayer == next.prayer) next else it } }.orEmpty()
+        val angles = markers.map { angle(it.time) }
+        val badgeAngles = spread(angles, BADGE_SPACING)
+        if (showNumbers) {
+            text.textSize = 46f
+            for (hour in 1..12) {
+                val label = hour.toString()
+                val clearance = BADGE + BADGE_BORDER + text.measureText(label) * 0.3f
+                val covered = badgeAngles.any { distance(it, hour * 30f) < clearance }
+                if (covered) continue
+                val (x, y) = point(hour * 30f, RING_RADIUS)
+                canvas.drawCircle(x, y, 32f, fill.apply { color = palette.face })
+                text.color = palette.ink
+                centered(label, x, y)
+            }
+        }
+
         if (schedule == null) {
-            text.color = GOLD
+            text.color = palette.accent
             text.textSize = 40f
-            canvas.drawText("Set location", CENTER, CENTER * 1.42f, text)
+            canvas.drawText(context.getString(R.string.set_location), CENTER, CENTER * 0.68f, text)
             return bitmap
         }
 
-        val start = angle(schedule.current.time)
-        val sweep = Duration.between(schedule.current.time, schedule.next.time).toMinutes() / 2f
-        stroke.color = GOLD
-        stroke.strokeWidth = 10f
-        canvas.drawArc(
-            CENTER - RING_RADIUS, CENTER - RING_RADIUS, CENTER + RING_RADIUS, CENTER + RING_RADIUS,
-            start - 90f, min(sweep, 360f), false, stroke,
-        )
-
-        val placed = mutableListOf<Float>()
-        val markers = listOf(schedule.next) + schedule.today.filter { it.prayer != schedule.next.prayer }
-        for (marker in markers) {
-            val angle = angle(marker.time)
-            val crowded = placed.any { separation(it, angle) < 13f }
-            if (!crowded) placed += angle
-            val (x, y) = point(angle, if (crowded) INNER_RADIUS else RING_RADIUS)
+        val bounds = Rect()
+        fill.color = palette.face
+        for (badgeAngle in badgeAngles) {
+            val (x, y) = point(badgeAngle, RING_RADIUS)
+            canvas.drawCircle(x, y, BADGE + BADGE_BORDER, fill)
+        }
+        markers.forEachIndexed { index, marker ->
             val isNext = marker === schedule.next
-            canvas.drawCircle(x, y, BADGE + 6f, fill.apply { color = FACE })
-            canvas.drawCircle(x, y, BADGE, fill.apply { color = if (isNext) GOLD else RING })
-            text.color = if (isNext) FACE else IVORY
-            text.textSize = 34f
+            tick(angles[index], palette.accent, 8f)
+            val (x, y) = point(badgeAngles[index], RING_RADIUS)
+            canvas.drawCircle(x, y, BADGE, fill.apply { color = if (isNext) palette.accent else palette.badge })
+            text.color = if (isNext) palette.face else palette.accent
+            val letter = context.getString(marker.prayer.badge)
+            text.textSize = if (letter[0] in 'A'..'Z') 32f else 40f
             text.typeface = Typeface.DEFAULT_BOLD
-            canvas.drawText(marker.prayer.label.take(1), x, y - (text.ascent() + text.descent()) / 2, text)
+            text.getTextBounds(letter, 0, letter.length, bounds)
+            canvas.drawText(letter, x, y - bounds.exactCenterY(), text)
         }
 
-        val handMidpoint = (start + sweep / 2) % 360f
-        val textTop = if (handMidpoint in 90f..270f) 0.60f else 1.31f
-        text.color = MUTED
-        text.textSize = 36f
+        if (caption == null) return bitmap
+        val textTop = if (caption.hourHand in 90f..270f) 0.52f else 1.34f
+        text.color = palette.muted
+        text.textSize = 42f
         text.typeface = Typeface.DEFAULT
-        canvas.drawText(schedule.next.prayer.label, CENTER, CENTER * textTop, text)
-        text.color = GOLD
-        text.textSize = 54f
+        canvas.drawText(caption.title, CENTER, CENTER * textTop, text)
+        text.color = palette.accent
+        text.textSize = 66f
         text.typeface = Typeface.DEFAULT_BOLD
-        canvas.drawText(formatTime(schedule.next.time), CENTER, CENTER * (textTop + 0.17f), text)
+        canvas.drawText(caption.value, CENTER, CENTER * (textTop + 0.20f), text)
         return bitmap
     }
 
-    private fun angle(time: ZonedDateTime) = (time.hour % 12) * 30f + time.minute / 2f
+    private fun sweep(schedule: Schedule) =
+        min(Duration.between(schedule.current.time, schedule.next.time).toMinutes() / 2f, 360f)
 
-    private fun separation(a: Float, b: Float): Float {
-        val difference = abs(a - b) % 360f
-        return min(difference, 360f - difference)
+    fun angle(time: ZonedDateTime) = (time.hour % 12) * 30f + time.minute / 2f
+
+    private fun distance(a: Float, b: Float): Float {
+        val (x1, y1) = point(a, RING_RADIUS)
+        val (x2, y2) = point(b, RING_RADIUS)
+        return hypot(x1 - x2, y1 - y2)
     }
 
     private fun point(angle: Float, radius: Float): Pair<Float, Float> {
         val radians = Math.toRadians(angle.toDouble())
         return CENTER + radius * sin(radians).toFloat() to CENTER - radius * cos(radians).toFloat()
     }
+}
+
+internal fun spread(angles: List<Float>, spacing: Float): List<Float> {
+    val result = angles.toFloatArray()
+    val order = angles.indices.sortedBy { angles[it] }
+    repeat(50) {
+        for (i in order.indices) {
+            val a = order[i]
+            val b = order[(i + 1) % order.size]
+            val gap = (result[b] - result[a] + 540f) % 360f - 180f
+            if (abs(gap) < spacing) {
+                val push = (spacing - gap) / 2
+                result[a] -= push
+                result[b] += push
+            }
+        }
+    }
+    return result.map { (it + 360f) % 360f }
 }

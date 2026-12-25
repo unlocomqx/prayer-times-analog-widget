@@ -8,11 +8,17 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.drawable.Icon
 import android.text.format.DateFormat
 import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
+import java.time.Duration
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
+class Dials(val day: Bitmap, val night: Bitmap?)
 
 class PrayerWidget : AppWidgetProvider() {
 
@@ -36,14 +42,16 @@ class PrayerWidget : AppWidgetProvider() {
     companion object {
         private const val ACTION_REFRESH = "io.github.unlocomqx.prayerclock.REFRESH"
 
-        fun refresh(context: Context) {
+        fun refresh(base: Context) {
+            val context = base.localized()
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, PrayerWidget::class.java)
             if (manager.getAppWidgetIds(component).isEmpty()) return
 
             val now = ZonedDateTime.now()
-            val schedule = Store(context).settings()?.let { scheduleAt(now, it) }
-            val dial = renderDial(context, schedule)
+            val store = Store(context)
+            val schedule = store.settings()?.let { scheduleAt(now, it) }
+            val dial = renderDial(context, schedule, now)
             manager.updateAppWidget(
                 component,
                 RemoteViews(
@@ -54,20 +62,71 @@ class PrayerWidget : AppWidgetProvider() {
                     ),
                 ),
             )
-            scheduleRefresh(context, now, schedule)
+            scheduleRefresh(context, now, schedule, store.showNext && store.showRemaining)
         }
 
-        fun renderDial(context: Context, schedule: Schedule?): Bitmap =
-            DialRenderer.render(schedule) { it.format(timeFormat(context)) }
+        fun renderDial(context: Context, schedule: Schedule?, now: ZonedDateTime): Dials {
+            val store = Store(context)
+            val caption = schedule?.next?.takeIf { store.showNext }?.let { (prayer, time) ->
+                Caption(
+                    context.getString(prayer.label),
+                    if (store.showRemaining) remainingText(context, minutesRemaining(now, time))
+                    else time.format(timeFormat(context)),
+                    DialRenderer.angle(if (store.showRemaining) now else midpoint(schedule.current.time, time)),
+                )
+            }
+            fun render(palette: Palette) =
+                DialRenderer.render(context, palette, schedule, store.showNumbers, caption)
+            val theme = store.theme
+            return Dials(render(theme.day), if (theme.night == theme.day) null else render(theme.night))
+        }
 
-        fun views(context: Context, layout: Int, dial: Bitmap, schedule: Schedule?): RemoteViews {
+        private fun midpoint(from: ZonedDateTime, to: ZonedDateTime) =
+            from.plus(Duration.between(from, to).dividedBy(2))
+
+        private fun remainingText(context: Context, minutes: Long): String =
+            if (minutes < 60) context.getString(R.string.remaining_minutes, minutes.toString())
+            else context.getString(
+                R.string.remaining_hours,
+                (minutes / 60).toString(),
+                (minutes % 60).toString().padStart(2, '0'),
+            )
+
+        fun views(context: Context, layout: Int, dials: Dials, schedule: Schedule?): RemoteViews {
+            val (day, night) = Store(context).theme.let { it.day to it.night }
             val format = timeFormat(context)
             val views = RemoteViews(context.packageName, layout)
-            views.setImageViewBitmap(R.id.dial, dial)
+            views.setImageViewBitmap(R.id.dial, dials.day)
+            views.setImageViewBitmap(R.id.dial_night, dials.night)
+            val hasNight = dials.night != null
+            views.setColorInt(R.id.dial, "setVisibility", View.VISIBLE, if (hasNight) View.GONE else View.VISIBLE)
+            views.setColorInt(R.id.dial_night, "setVisibility", View.GONE, if (hasNight) View.VISIBLE else View.GONE)
+            if (layout != R.layout.widget_dial) {
+                views.setColorInt(android.R.id.background, "setBackgroundResource", day.panel, night.panel)
+            }
+            views.setIcon(
+                R.id.clock, "setHourHand",
+                Icon.createWithResource(context, day.hourHand), Icon.createWithResource(context, night.hourHand),
+            )
+            views.setIcon(
+                R.id.clock, "setMinuteHand",
+                Icon.createWithResource(context, day.minuteHand), Icon.createWithResource(context, night.minuteHand),
+            )
+            views.setIcon(
+                R.id.clock,
+                "setSecondHand",
+                if (Store(context).showSeconds) Icon.createWithResource(context, R.drawable.hand_second) else null,
+            )
+            views.setInt(
+                android.R.id.background, "setLayoutDirection", context.resources.configuration.layoutDirection,
+            )
             views.setContentDescription(
                 android.R.id.background,
-                schedule?.let { "Next prayer: ${it.next.prayer.label} at ${it.next.time.format(format)}" }
-                    ?: "Prayer clock. Set your location.",
+                schedule?.next?.let { (prayer, time) ->
+                    context.getString(
+                        R.string.next_prayer_description, context.getString(prayer.label), time.format(format),
+                    )
+                } ?: context.getString(R.string.set_location),
             )
             views.setOnClickPendingIntent(
                 android.R.id.background,
@@ -83,10 +142,16 @@ class PrayerWidget : AppWidgetProvider() {
                 val isNext = entry.prayer == schedule.next.prayer
                 val shown = if (isNext) schedule.next else entry
                 val item = RemoteViews(context.packageName, itemLayout)
-                item.setTextViewText(R.id.name, shown.prayer.label)
+                item.setTextViewText(R.id.name, context.getString(shown.prayer.label))
                 item.setTextViewText(R.id.time, shown.time.format(format))
-                item.setTextColor(R.id.name, if (isNext) DialRenderer.GOLD else DialRenderer.MUTED)
-                item.setTextColor(R.id.time, if (isNext) DialRenderer.GOLD else DialRenderer.IVORY)
+                item.setColorInt(
+                    R.id.name, "setTextColor",
+                    if (isNext) day.accent else day.muted, if (isNext) night.accent else night.muted,
+                )
+                item.setColorInt(
+                    R.id.time, "setTextColor",
+                    if (isNext) day.accent else day.ink, if (isNext) night.accent else night.ink,
+                )
                 views.addView(R.id.list, item)
             }
             return views
@@ -95,9 +160,14 @@ class PrayerWidget : AppWidgetProvider() {
         private fun timeFormat(context: Context): DateTimeFormatter =
             DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")
 
-        private fun scheduleRefresh(context: Context, now: ZonedDateTime, schedule: Schedule?) {
+        private fun scheduleRefresh(
+            context: Context, now: ZonedDateTime, schedule: Schedule?, everyMinute: Boolean,
+        ) {
             val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
-            val at = listOfNotNull(midnight, schedule?.next?.time).min()
+            val nextMinute = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
+            val at = listOfNotNull(
+                midnight, schedule?.next?.time, nextMinute.takeIf { everyMinute && schedule != null },
+            ).min()
             context.getSystemService(AlarmManager::class.java)
                 .setExact(AlarmManager.RTC, at.toInstant().toEpochMilli(), refreshIntent(context))
         }
