@@ -42,13 +42,12 @@ class PrayerWidget : AppWidgetProvider() {
     companion object {
         private const val ACTION_REFRESH = "io.github.unlocomqx.prayerclock.REFRESH"
 
-        fun refresh(base: Context) {
+        fun refresh(base: Context, now: ZonedDateTime = ZonedDateTime.now()) {
             val context = base.localized()
-            val manager = AppWidgetManager.getInstance(context)
+            val manager = AppWidgetManager.getInstance(base)
             val component = ComponentName(context, PrayerWidget::class.java)
             if (manager.getAppWidgetIds(component).isEmpty()) return
 
-            val now = ZonedDateTime.now()
             val store = Store(context)
             val schedule = store.settings()?.let { scheduleAt(now, it) }
             val dial = renderDial(context, schedule, now)
@@ -62,7 +61,7 @@ class PrayerWidget : AppWidgetProvider() {
                     ),
                 ),
             )
-            scheduleRefresh(context, now, schedule, store.showNext && store.showRemaining)
+            scheduleRefresh(base, now, schedule, store.showNext && store.showRemaining)
         }
 
         fun renderDial(context: Context, schedule: Schedule?, now: ZonedDateTime): Dials {
