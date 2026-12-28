@@ -9,16 +9,17 @@ import com.batoulapps.adhan.data.DateComponents
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
-enum class Prayer(val label: Int, val badge: Int) {
-    FAJR(R.string.fajr, R.string.fajr_badge),
-    DHUHR(R.string.dhuhr, R.string.dhuhr_badge),
-    ASR(R.string.asr, R.string.asr_badge),
-    MAGHRIB(R.string.maghrib, R.string.maghrib_badge),
-    ISHA(R.string.isha, R.string.isha_badge),
+enum class Prayer(val label: Int, val badge: Int, val defaultDelay: Int) {
+    FAJR(R.string.fajr, R.string.fajr_badge, 30),
+    DHUHR(R.string.dhuhr, R.string.dhuhr_badge, 10),
+    ASR(R.string.asr, R.string.asr_badge, 10),
+    MAGHRIB(R.string.maghrib, R.string.maghrib_badge, 10),
+    ISHA(R.string.isha, R.string.isha_badge, 15),
 }
 
 enum class Method(val label: Int, val parameters: () -> CalculationParameters) {
@@ -45,11 +46,24 @@ data class Settings(
     val method: Method,
     val hanafiAsr: Boolean = false,
     val offsets: Map<Prayer, Int> = emptyMap(),
+    val delays: Map<Prayer, Int> = emptyMap(),
+    val fixedTimes: Map<Prayer, LocalTime> = emptyMap(),
 )
 
 data class PrayerAt(val prayer: Prayer, val time: ZonedDateTime)
 
-data class Schedule(val today: List<PrayerAt>, val current: PrayerAt, val next: PrayerAt)
+enum class Event(val icon: Int, val description: Int) {
+    ADHAN(R.drawable.ic_adhan, R.string.next_adhan_description),
+    PRAYER(R.drawable.ic_prayer, R.string.next_prayer_description),
+}
+
+data class Schedule(
+    val today: List<PrayerAt>,
+    val current: PrayerAt,
+    val next: PrayerAt,
+    val event: Event,
+    val target: PrayerAt,
+)
 
 fun prayersOn(date: LocalDate, settings: Settings, zone: ZoneId): List<PrayerAt>? {
     val parameters = settings.method.parameters()
@@ -72,6 +86,13 @@ fun prayersOn(date: LocalDate, settings: Settings, zone: ZoneId): List<PrayerAt>
     }
 }
 
+fun prayerTime(adhan: PrayerAt, settings: Settings): ZonedDateTime {
+    val fixed = settings.fixedTimes[adhan.prayer]
+        ?: return adhan.time.plusMinutes((settings.delays[adhan.prayer] ?: adhan.prayer.defaultDelay).toLong())
+    val sameDay = adhan.time.with(fixed)
+    return if (Duration.between(sameDay, adhan.time) > Duration.ofHours(12)) sameDay.plusDays(1) else sameDay
+}
+
 fun scheduleAt(now: ZonedDateTime, settings: Settings): Schedule? {
     val date = now.toLocalDate()
     val today = prayersOn(date, settings, now.zone) ?: return null
@@ -80,7 +101,9 @@ fun scheduleAt(now: ZonedDateTime, settings: Settings): Schedule? {
     val all = yesterday + today + tomorrow
     val next = all.firstOrNull { it.time > now } ?: return null
     val current = all.lastOrNull { it.time <= now } ?: return null
-    return Schedule(today, current, next)
+    val prayer = PrayerAt(current.prayer, prayerTime(current, settings))
+    return if (prayer.time > now && prayer.time < next.time) Schedule(today, current, next, Event.PRAYER, prayer)
+    else Schedule(today, current, next, Event.ADHAN, next)
 }
 
 fun minutesRemaining(now: ZonedDateTime, until: ZonedDateTime): Long =

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.view.View
 import java.time.Duration
 import java.time.ZonedDateTime
 import kotlin.math.abs
@@ -14,7 +15,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-data class Caption(val title: String, val value: String, val hourHand: Float)
+data class Caption(val icon: Int, val title: String, val value: String, val hourHand: Float)
 
 object DialRenderer {
     private const val SIZE = 640
@@ -23,6 +24,8 @@ object DialRenderer {
     private const val BADGE_BORDER = 12f
     private const val BADGE_SPACING = 11.5f
     private const val BADGE = CENTER * 0.076f
+    private const val ICON = 48
+    private const val ICON_GAP = 10f
 
     fun render(
         context: Context, palette: Palette, schedule: Schedule?, showNumbers: Boolean, caption: Caption?,
@@ -91,11 +94,11 @@ object DialRenderer {
             canvas.drawCircle(x, y, BADGE + BADGE_BORDER, fill)
         }
         markers.forEachIndexed { index, marker ->
-            val isNext = marker === schedule.next
+            val isTarget = marker.prayer == schedule.target.prayer
             tick(angles[index], palette.accent, 8f)
             val (x, y) = point(badgeAngles[index], RING_RADIUS)
-            canvas.drawCircle(x, y, BADGE, fill.apply { color = if (isNext) palette.accent else palette.badge })
-            text.color = if (isNext) palette.face else palette.accent
+            canvas.drawCircle(x, y, BADGE, fill.apply { color = if (isTarget) palette.accent else palette.badge })
+            text.color = if (isTarget) palette.face else palette.accent
             val letter = context.getString(marker.prayer.badge)
             text.textSize = if (letter[0] in 'A'..'Z') 32f else 40f
             text.typeface = Typeface.DEFAULT_BOLD
@@ -108,7 +111,19 @@ object DialRenderer {
         text.color = palette.muted
         text.textSize = 42f
         text.typeface = Typeface.DEFAULT
-        canvas.drawText(caption.title, CENTER, CENTER * textTop, text)
+        val titleY = CENTER * textTop
+        val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val shift = (ICON + ICON_GAP) / 2
+        val titleX = if (rtl) CENTER - shift else CENTER + shift
+        canvas.drawText(caption.title, titleX, titleY, text)
+        val iconOffset = (text.measureText(caption.title) + ICON_GAP) / 2
+        val iconLeft = (if (rtl) CENTER + iconOffset - ICON / 2f else CENTER - iconOffset - ICON / 2f).toInt()
+        val iconTop = (titleY - 15f - ICON / 2f).toInt()
+        context.getDrawable(caption.icon)!!.mutate().apply {
+            setTint(palette.accent)
+            setBounds(iconLeft, iconTop, iconLeft + ICON, iconTop + ICON)
+            draw(canvas)
+        }
         text.color = palette.accent
         text.textSize = 66f
         text.typeface = Typeface.DEFAULT_BOLD

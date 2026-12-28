@@ -2,6 +2,7 @@ package io.github.unlocomqx.prayerclock
 
 import android.content.Context
 import android.content.res.Configuration
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
 
@@ -31,6 +32,11 @@ class Store(context: Context) {
 
     fun offset(prayer: Prayer) = prefs.getInt("offset_${prayer.name}", 0)
 
+    fun delay(prayer: Prayer) = prefs.getInt("delay_${prayer.name}", prayer.defaultDelay)
+
+    fun fixedTime(prayer: Prayer): LocalTime? =
+        prefs.getInt("fixed_${prayer.name}", -1).takeIf { it >= 0 }?.let { LocalTime.of(it / 60, it % 60) }
+
     fun settings(): Settings? {
         return Settings(
             latitude ?: return null,
@@ -38,6 +44,8 @@ class Store(context: Context) {
             method,
             hanafiAsr,
             Prayer.entries.associateWith(::offset),
+            Prayer.entries.associateWith(::delay),
+            Prayer.entries.mapNotNull { prayer -> fixedTime(prayer)?.let { prayer to it } }.toMap(),
         )
     }
 
@@ -56,6 +64,10 @@ class Store(context: Context) {
     fun setShowRemaining(value: Boolean) = prefs.edit().putBoolean("remaining", value).apply()
     fun setOffset(prayer: Prayer, minutes: Int) =
         prefs.edit().putInt("offset_${prayer.name}", minutes).apply()
+    fun setDelay(prayer: Prayer, minutes: Int) =
+        prefs.edit().putInt("delay_${prayer.name}", minutes).apply()
+    fun setFixedTime(prayer: Prayer, time: LocalTime?) =
+        prefs.edit().putInt("fixed_${prayer.name}", time?.let { it.hour * 60 + it.minute } ?: -1).apply()
 
     companion object {
         const val ENGLISH = "en"

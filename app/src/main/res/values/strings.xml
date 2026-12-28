@@ -14,7 +14,8 @@
     <string name="isha_badge">I</string>
     <string name="remaining_minutes">%1$sm</string>
     <string name="remaining_hours">%1$sh %2$sm</string>
-    <string name="next_prayer_description">Next prayer: %1$s at %2$s</string>
+    <string name="next_adhan_description">Next adhan: %1$s at %2$s</string>
+    <string name="next_prayer_description">%1$s prayer at %2$s</string>
     <string name="set_location">Set location</string>
     <string name="add_to_home">Add to home screen</string>
     <string name="add_to_home_failed">Long-press the home screen and choose Widgets</string>
@@ -45,6 +46,10 @@
     <string name="adjust_minutes">Adjust minutes</string>
     <string name="earlier">%1$s: one minute earlier</string>
     <string name="later">%1$s: one minute later</string>
+    <string name="time_to_prayer">Time to prayer</string>
+    <string name="time_to_prayer_hint">Minutes from adhan to prayer, or a fixed time</string>
+    <string name="fixed_time">Fixed time</string>
+    <string name="fixed_time_description">%1$s prayer time: %2$s</string>
     <string name="method_mwl">Muslim World League</string>
     <string name="method_tunisia">Tunisia (18° / 18°)</string>
     <string name="method_egypt">Egyptian Authority</string>

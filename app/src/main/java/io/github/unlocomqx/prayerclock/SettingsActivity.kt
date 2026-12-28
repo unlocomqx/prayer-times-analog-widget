@@ -2,6 +2,7 @@ package io.github.unlocomqx.prayerclock
 
 import android.Manifest
 import android.app.Activity
+import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -10,6 +11,7 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Bundle
 import android.text.InputType
+import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -27,7 +29,9 @@ import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.time.LocalTime
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 class SettingsActivity : Activity() {
     private lateinit var store: Store
@@ -126,6 +130,15 @@ class SettingsActivity : Activity() {
             )
         }
 
+        content.addView(heading(R.string.time_to_prayer))
+        content.addView(TextView(this).apply { setText(R.string.time_to_prayer_hint) })
+        Prayer.entries.forEach {
+            content.addView(
+                prayerTimeRow(it),
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) },
+            )
+        }
+
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             addView(content)
@@ -205,27 +218,83 @@ class SettingsActivity : Activity() {
         toast(R.string.location_saved)
     }
 
-    private fun offsetRow(prayer: Prayer): View {
+    private fun offsetRow(prayer: Prayer) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(prayerName(prayer), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(stepper(prayer, -60..60, store::offset, store::setOffset))
+    }
+
+    private fun prayerTimeRow(prayer: Prayer): View {
+        val stepper = stepper(prayer, 0..120, store::delay, store::setDelay)
+        val timeButton = Button(this)
+        fun show() {
+            val fixed = store.fixedTime(prayer)
+            stepper.visibility = if (fixed == null) View.VISIBLE else View.GONE
+            timeButton.visibility = if (fixed == null) View.GONE else View.VISIBLE
+            if (fixed == null) return
+            val is24Hour = DateFormat.is24HourFormat(this)
+            timeButton.text = fixed.format(DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a"))
+            timeButton.contentDescription =
+                getString(R.string.fixed_time_description, getString(prayer.label), timeButton.text)
+        }
+        fun setFixed(time: LocalTime?) {
+            store.setFixedTime(prayer, time)
+            show()
+            update()
+        }
+        timeButton.setOnClickListener {
+            val time = store.fixedTime(prayer) ?: return@setOnClickListener
+            TimePickerDialog(
+                this, { _, hour, minute -> setFixed(LocalTime.of(hour, minute)) },
+                time.hour, time.minute, DateFormat.is24HourFormat(this),
+            ).show()
+        }
+        show()
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(48)
+                addView(prayerName(prayer), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(stepper)
+                addView(timeButton, LinearLayout.LayoutParams(WRAP_CONTENT, dp(48)))
+            })
+            addView(Switch(context).apply {
+                setText(R.string.fixed_time)
+                minHeight = dp(48)
+                isSaveEnabled = false
+                isChecked = store.fixedTime(prayer) != null
+                setOnCheckedChangeListener { _, checked -> setFixed(if (checked) usualTime(prayer) else null) }
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+    }
+
+    private fun usualTime(prayer: Prayer): LocalTime {
+        val now = ZonedDateTime.now()
+        val settings = store.settings() ?: return LocalTime.of(13, 0)
+        val adhan = prayersOn(now.toLocalDate(), settings, now.zone)?.find { it.prayer == prayer }
+        return adhan?.let { prayerTime(it, settings).toLocalTime() } ?: LocalTime.of(13, 0)
+    }
+
+    private fun prayerName(prayer: Prayer) = TextView(this).apply { setText(prayer.label); textSize = 16f }
+
+    private fun stepper(prayer: Prayer, range: IntRange, read: (Prayer) -> Int, save: (Prayer, Int) -> Unit): View {
         val value = TextView(this).apply {
             gravity = Gravity.CENTER
-            text = store.offset(prayer).toString()
+            text = read(prayer).toString()
         }
         fun step(label: String, description: Int, delta: Int) = Button(this).apply {
             text = label
             contentDescription = getString(description, getString(prayer.label))
             setOnClickListener {
-                val minutes = (store.offset(prayer) + delta).coerceIn(-60, 60)
-                store.setOffset(prayer, minutes)
+                val minutes = (read(prayer) + delta).coerceIn(range)
+                save(prayer, minutes)
                 value.text = minutes.toString()
                 update()
             }
         }
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(
-                TextView(context).apply { setText(prayer.label); textSize = 16f },
-                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
-            )
             addView(step("−", R.string.earlier, -1), LinearLayout.LayoutParams(dp(56), dp(48)))
             addView(value, LinearLayout.LayoutParams(dp(48), WRAP_CONTENT))
             addView(step("+", R.string.later, 1), LinearLayout.LayoutParams(dp(56), dp(48)))

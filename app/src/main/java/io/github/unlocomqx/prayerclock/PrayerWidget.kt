@@ -67,8 +67,9 @@ class PrayerWidget : AppWidgetProvider() {
 
         fun renderDial(context: Context, schedule: Schedule?, now: ZonedDateTime): Dials {
             val store = Store(context)
-            val caption = schedule?.next?.takeIf { store.showNext }?.let { (prayer, time) ->
+            val caption = schedule?.target?.takeIf { store.showNext }?.let { (prayer, time) ->
                 Caption(
+                    schedule.event.icon,
                     context.getString(prayer.label),
                     if (store.showRemaining) remainingText(context, minutesRemaining(now, time))
                     else time.format(timeFormat(context)),
@@ -122,9 +123,9 @@ class PrayerWidget : AppWidgetProvider() {
             )
             views.setContentDescription(
                 android.R.id.background,
-                schedule?.next?.let { (prayer, time) ->
+                schedule?.target?.let { (prayer, time) ->
                     context.getString(
-                        R.string.next_prayer_description, context.getString(prayer.label), time.format(format),
+                        schedule.event.description, context.getString(prayer.label), time.format(format),
                     )
                 } ?: context.getString(R.string.set_location),
             )
@@ -139,18 +140,18 @@ class PrayerWidget : AppWidgetProvider() {
             val itemLayout = if (layout == R.layout.widget_tall) R.layout.item_column else R.layout.item_row
             views.removeAllViews(R.id.list)
             schedule?.today?.forEach { entry ->
-                val isNext = entry.prayer == schedule.next.prayer
-                val shown = if (isNext) schedule.next else entry
+                val isTarget = entry.prayer == schedule.target.prayer
+                val shown = if (entry.prayer == schedule.next.prayer) schedule.next else entry
                 val item = RemoteViews(context.packageName, itemLayout)
                 item.setTextViewText(R.id.name, context.getString(shown.prayer.label))
                 item.setTextViewText(R.id.time, shown.time.format(format))
                 item.setColorInt(
                     R.id.name, "setTextColor",
-                    if (isNext) day.accent else day.muted, if (isNext) night.accent else night.muted,
+                    if (isTarget) day.accent else day.muted, if (isTarget) night.accent else night.muted,
                 )
                 item.setColorInt(
                     R.id.time, "setTextColor",
-                    if (isNext) day.accent else day.ink, if (isNext) night.accent else night.ink,
+                    if (isTarget) day.accent else day.ink, if (isTarget) night.accent else night.ink,
                 )
                 views.addView(R.id.list, item)
             }
@@ -166,7 +167,7 @@ class PrayerWidget : AppWidgetProvider() {
             val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
             val nextMinute = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
             val at = listOfNotNull(
-                midnight, schedule?.next?.time, nextMinute.takeIf { everyMinute && schedule != null },
+                midnight, schedule?.target?.time, nextMinute.takeIf { everyMinute && schedule != null },
             ).min()
             context.getSystemService(AlarmManager::class.java)
                 .setExact(AlarmManager.RTC, at.toInstant().toEpochMilli(), refreshIntent(context))
