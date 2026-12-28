@@ -60,6 +60,16 @@ class PrayersTest {
     }
 
     @Test
+    fun currentMarkerMovesToPrayerTimeUntilPrayer() {
+        val today = prayersOn(date, makkah, zone)!!
+        val dhuhr = today[1]
+        val prayer = PrayerAt(Prayer.DHUHR, dhuhr.time.plusMinutes(10))
+        assertEquals(today, scheduleAt(dhuhr.time.minusMinutes(1), makkah)!!.markers)
+        assertEquals(today.map { if (it == dhuhr) prayer else it }, scheduleAt(dhuhr.time, makkah)!!.markers)
+        assertEquals(today, scheduleAt(prayer.time, makkah)!!.markers)
+    }
+
+    @Test
     fun defaultAndCustomDelays() {
         val times = prayersOn(date, makkah, zone)!!
         fun delays(settings: Settings) =

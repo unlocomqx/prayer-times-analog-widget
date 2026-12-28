@@ -14,7 +14,7 @@ Android home screen widget: an analog clock with the five daily prayer times on 
 
 Sample times for Makkah, with Dhuhr prayer fixed at 13:00.
 
-- Each prayer sits on the 12-hour ring at its time. A green arc runs from the hour hand to the next one, shrinking as it nears.
+- Each prayer sits on the 12-hour ring at its time. A green arc runs from the hour hand to the next one, shrinking as it nears. After adhan, the marker and the time below move to the prayer time and stay the target until then.
 - Resize it for more: dial only, dial with times below, or dial with times beside it.
 - Show or hide the hour numbers, second hand, and next prayer.
 - Show the next time, or the time remaining until it. A megaphone icon means adhan, a praying person means prayer.

@@ -131,12 +131,11 @@ class PrayerWidget : AppWidgetProvider() {
 
             val itemLayout = if (layout == R.layout.widget_tall) R.layout.item_column else R.layout.item_row
             views.removeAllViews(R.id.list)
-            schedule?.today?.forEach { entry ->
+            schedule?.markers?.forEach { entry ->
                 val isTarget = entry.prayer == schedule.target.prayer
-                val shown = if (entry.prayer == schedule.next.prayer) schedule.next else entry
                 val item = RemoteViews(context.packageName, itemLayout)
-                item.setTextViewText(R.id.name, context.getString(shown.prayer.label))
-                item.setTextViewText(R.id.time, shown.time.format(format))
+                item.setTextViewText(R.id.name, context.getString(entry.prayer.label))
+                item.setTextViewText(R.id.time, entry.time.format(format))
                 item.setColorInt(
                     R.id.name, "setTextColor",
                     if (isTarget) day.accent else day.muted, if (isTarget) night.accent else night.muted,

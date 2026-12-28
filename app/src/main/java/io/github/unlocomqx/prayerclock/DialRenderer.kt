@@ -57,7 +57,7 @@ object DialRenderer {
         for (minute in 0 until 60) {
             if (minute % 5 == 0) tick(minute * 6f, palette.ink, 6f) else tick(minute * 6f, palette.tick, 4f)
         }
-        val markers = schedule?.run { today.map { if (it.prayer == next.prayer) next else it } }.orEmpty()
+        val markers = schedule?.markers.orEmpty()
         val angles = markers.map { angle(it.time) }
         val badgeAngles = spread(angles, BADGE_SPACING)
         text.textSize = 46f
@@ -75,7 +75,7 @@ object DialRenderer {
                 .map { (angle, _) -> (angle - start).mod(360f) }
                 .filter { it < 180f }
                 .maxOrNull() ?: 0f
-            val sweep = min(minutesRemaining(now, schedule.next.time) / 2f, 360f) - skipped
+            val sweep = min(minutesRemaining(now, schedule.target.time) / 2f, 360f) - skipped
             if (sweep > 0f) canvas.drawArc(
                 CENTER - RING_RADIUS, CENTER - RING_RADIUS, CENTER + RING_RADIUS, CENTER + RING_RADIUS,
                 start + skipped - 90f, sweep, false, stroke,
