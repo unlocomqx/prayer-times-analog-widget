@@ -18,8 +18,8 @@ android {
         applicationId = "io.github.unlocomqx.prayerclock"
         minSdk = 31
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.1.4"
+        versionCode = 8
+        versionName = "1.1.5"
     }
 
     signingConfigs {
