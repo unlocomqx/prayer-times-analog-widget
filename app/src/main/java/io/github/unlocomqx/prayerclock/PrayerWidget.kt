@@ -61,7 +61,7 @@ class PrayerWidget : AppWidgetProvider() {
                     ),
                 ),
             )
-            scheduleRefresh(base, now, schedule, store.showNext && store.showRemaining)
+            scheduleRefresh(base, now, schedule)
         }
 
         fun renderDial(context: Context, schedule: Schedule?, now: ZonedDateTime): Dials {
@@ -77,7 +77,7 @@ class PrayerWidget : AppWidgetProvider() {
                 )
             }
             fun render(palette: Palette) =
-                DialRenderer.render(context, palette, schedule, store.showNumbers, caption)
+                DialRenderer.render(context, palette, schedule, now, store.showNumbers, caption)
             val theme = store.theme
             return Dials(render(theme.day), if (theme.night == theme.day) null else render(theme.night))
         }
@@ -153,14 +153,9 @@ class PrayerWidget : AppWidgetProvider() {
         private fun timeFormat(context: Context): DateTimeFormatter =
             DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")
 
-        private fun scheduleRefresh(
-            context: Context, now: ZonedDateTime, schedule: Schedule?, everyMinute: Boolean,
-        ) {
-            val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
-            val nextMinute = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
-            val at = listOfNotNull(
-                midnight, schedule?.target?.time, nextMinute.takeIf { everyMinute && schedule != null },
-            ).min()
+        private fun scheduleRefresh(context: Context, now: ZonedDateTime, schedule: Schedule?) {
+            val at = if (schedule == null) now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+            else now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
             context.getSystemService(AlarmManager::class.java)
                 .setExact(AlarmManager.RTC, at.toInstant().toEpochMilli(), refreshIntent(context))
         }

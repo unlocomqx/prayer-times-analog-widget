@@ -10,7 +10,6 @@ import android.view.View
 import android.view.View.MeasureSpec
 import android.widget.FrameLayout
 import java.io.File
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -51,30 +50,14 @@ class MockTimeTest {
     private fun at(time: String) = date.atTime(LocalTime.parse(time)).atZone(zone)
 
     @Test
-    fun alarmsWakeTheWidgetAtEveryAdhanAndPrayer() {
-        store.setShowRemaining(false)
+    fun refreshesEveryMinute() {
         addWidget()
         val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
-        val adhans = prayersOn(date, store.settings()!!, zone)!!
-        val expected = adhans.flatMap { listOf(it.time, prayerTime(it, store.settings()!!)) } +
-            date.plusDays(1).atStartOfDay(zone)
-
-        var now: ZonedDateTime = date.atStartOfDay(zone)
-        val woken = expected.map {
-            PrayerWidget.refresh(context, now)
-            now = Instant.ofEpochMilli(alarms.scheduledAlarms.single().triggerAtMs).atZone(zone)
-            now
+        for (showRemaining in listOf(true, false)) {
+            store.setShowRemaining(showRemaining)
+            PrayerWidget.refresh(context, at("12:40").plusSeconds(20))
+            assertEquals(at("12:41").toInstant().toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
         }
-        assertEquals(expected, woken)
-    }
-
-    @Test
-    fun countdownRefreshesEveryMinute() {
-        store.setShowRemaining(true)
-        addWidget()
-        PrayerWidget.refresh(context, at("12:40").plusSeconds(20))
-        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
-        assertEquals(at("12:41").toInstant().toEpochMilli(), alarm.triggerAtMs)
     }
 
     @Test
@@ -84,7 +67,7 @@ class MockTimeTest {
         for (language in listOf(Store.ENGLISH, Store.ARABIC)) for (theme in listOf(Theme.LIGHT, Theme.DARK)) {
             store.setLanguage(language)
             store.setTheme(theme)
-            for (time in listOf("12:10", "12:30", "12:59", "13:00")) {
+            for (time in listOf("10:10", "12:10", "12:30", "12:46", "12:59", "13:00", "21:00")) {
                 val image = snapshot(at(time))
                 File(directory, "$language-${theme.name.lowercase()}-${time.replace(":", "")}.png")
                     .outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }

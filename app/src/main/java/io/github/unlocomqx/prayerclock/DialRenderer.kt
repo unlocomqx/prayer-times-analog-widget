@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.view.View
-import java.time.Duration
 import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.cos
@@ -25,11 +24,14 @@ object DialRenderer {
     private const val BADGE_BORDER = 12f
     private const val BADGE_SPACING = 11.5f
     private const val BADGE = CENTER * 0.076f
+    private const val NUMBER = 32f
+    private const val MIN_ARC = 16f
     private const val ICON = 48
     private const val ICON_GAP = 10f
 
     fun render(
-        context: Context, palette: Palette, schedule: Schedule?, showNumbers: Boolean, caption: Caption?,
+        context: Context, palette: Palette, schedule: Schedule?, now: ZonedDateTime, showNumbers: Boolean,
+        caption: Caption?,
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -55,30 +57,35 @@ object DialRenderer {
         for (minute in 0 until 60) {
             if (minute % 5 == 0) tick(minute * 6f, palette.ink, 6f) else tick(minute * 6f, palette.tick, 4f)
         }
-        if (schedule != null) {
-            stroke.color = palette.accent
-            stroke.strokeWidth = 8f
-            val start = angle(schedule.current.time)
-            canvas.drawArc(
-                CENTER - RING_RADIUS, CENTER - RING_RADIUS, CENTER + RING_RADIUS, CENTER + RING_RADIUS,
-                start - 90f, sweep(schedule), false, stroke,
-            )
-        }
         val markers = schedule?.run { today.map { if (it.prayer == next.prayer) next else it } }.orEmpty()
         val angles = markers.map { angle(it.time) }
         val badgeAngles = spread(angles, BADGE_SPACING)
-        if (showNumbers) {
-            text.textSize = 46f
-            for (hour in 1..12) {
-                val label = hour.toString()
-                val clearance = BADGE + BADGE_BORDER + text.measureText(label) * 0.3f
-                val covered = badgeAngles.any { distance(it, hour * 30f) < clearance }
-                if (covered) continue
-                val (x, y) = point(hour * 30f, RING_RADIUS)
-                canvas.drawCircle(x, y, 32f, fill.apply { color = palette.face })
-                text.color = palette.ink
-                centered(label, x, y)
-            }
+        text.textSize = 46f
+        val hours = if (!showNumbers) emptyList() else (1..12).filter { hour ->
+            val clearance = BADGE + BADGE_BORDER + text.measureText(hour.toString()) * 0.3f
+            badgeAngles.none { distance(it, hour * 30f) < clearance }
+        }
+        if (schedule != null) {
+            stroke.color = palette.accent
+            stroke.strokeWidth = 8f
+            val start = angle(now)
+            val covers = hours.map { it * 30f to NUMBER } + badgeAngles.map { it to BADGE + BADGE_BORDER }
+            val skipped = covers
+                .filter { (angle, radius) -> distance(start, angle) < radius + MIN_ARC }
+                .map { (angle, _) -> (angle - start).mod(360f) }
+                .filter { it < 180f }
+                .maxOrNull() ?: 0f
+            val sweep = min(minutesRemaining(now, schedule.next.time) / 2f, 360f) - skipped
+            if (sweep > 0f) canvas.drawArc(
+                CENTER - RING_RADIUS, CENTER - RING_RADIUS, CENTER + RING_RADIUS, CENTER + RING_RADIUS,
+                start + skipped - 90f, sweep, false, stroke,
+            )
+        }
+        for (hour in hours) {
+            val (x, y) = point(hour * 30f, RING_RADIUS)
+            canvas.drawCircle(x, y, NUMBER, fill.apply { color = palette.face })
+            text.color = palette.ink
+            centered(hour.toString(), x, y)
         }
 
         if (schedule == null) {
@@ -136,9 +143,6 @@ object DialRenderer {
         canvas.drawText(caption.value, centerX, titleY + 64f, text)
         return bitmap
     }
-
-    private fun sweep(schedule: Schedule) =
-        min(Duration.between(schedule.current.time, schedule.next.time).toMinutes() / 2f, 360f)
 
     fun angle(time: ZonedDateTime) = (time.hour % 12) * 30f + time.minute / 2f
 
