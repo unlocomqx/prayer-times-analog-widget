@@ -5,14 +5,14 @@ Android home screen widget: an analog clock with the five daily prayer times on 
 <p>
   <img src="docs/english.png" width="260" alt="Widget with hour numbers and prayer times below">
   <img src="docs/arabic.png" width="260" alt="Widget in Arabic showing time remaining">
-  <img src="docs/dark.png" width="260" alt="Dark theme">
+  <img src="docs/dark.png" width="260" alt="Dark theme counting down to the prayer after adhan">
 </p>
 <p>
   <img src="docs/wide.png" width="420" alt="Wide widget with prayer times beside the dial">
   <img src="docs/minimal.png" width="210" alt="Dial only, without hour numbers">
 </p>
 
-Sample times for Makkah.
+Sample times for Makkah, with Dhuhr prayer fixed at 13:00.
 
 - Each prayer sits on the 12-hour ring at its time. The hour hand moves toward the next one, shown in green.
 - Resize it for more: dial only, dial with times below, or dial with times beside it.
