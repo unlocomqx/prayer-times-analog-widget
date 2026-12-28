@@ -12,8 +12,6 @@
     <string name="asr_badge">A</string>
     <string name="maghrib_badge">M</string>
     <string name="isha_badge">I</string>
-    <string name="remaining_minutes">%1$sm</string>
-    <string name="remaining_hours">%1$sh %2$sm</string>
     <string name="next_adhan_description">Next adhan: %1$s at %2$s</string>
     <string name="next_prayer_description">%1$s prayer at %2$s</string>
     <string name="set_location">Set location</string>

@@ -108,3 +108,5 @@ fun scheduleAt(now: ZonedDateTime, settings: Settings): Schedule? {
 
 fun minutesRemaining(now: ZonedDateTime, until: ZonedDateTime): Long =
     (Duration.between(now, until).toMillis() + 59_999) / 60_000
+
+fun remainingText(minutes: Long): String = "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"

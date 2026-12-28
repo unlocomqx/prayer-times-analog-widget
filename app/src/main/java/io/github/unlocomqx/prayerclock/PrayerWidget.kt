@@ -70,7 +70,7 @@ class PrayerWidget : AppWidgetProvider() {
                 Caption(
                     schedule.event.icon,
                     context.getString(prayer.label),
-                    if (store.showRemaining) remainingText(context, minutesRemaining(now, time))
+                    if (store.showRemaining) remainingText(minutesRemaining(now, time))
                     else time.format(timeFormat(context)),
                     DialRenderer.angle(if (store.showRemaining) now else midpoint(schedule.current.time, time)),
                 )
@@ -83,14 +83,6 @@ class PrayerWidget : AppWidgetProvider() {
 
         private fun midpoint(from: ZonedDateTime, to: ZonedDateTime) =
             from.plus(Duration.between(from, to).dividedBy(2))
-
-        private fun remainingText(context: Context, minutes: Long): String =
-            if (minutes < 60) context.getString(R.string.remaining_minutes, minutes.toString())
-            else context.getString(
-                R.string.remaining_hours,
-                (minutes / 60).toString(),
-                (minutes % 60).toString().padStart(2, '0'),
-            )
 
         fun views(context: Context, layout: Int, dials: Dials, schedule: Schedule?): RemoteViews {
             val (day, night) = Store(context).theme.let { it.day to it.night }

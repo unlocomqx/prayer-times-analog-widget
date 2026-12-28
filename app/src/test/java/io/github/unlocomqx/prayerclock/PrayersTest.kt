@@ -111,4 +111,11 @@ class PrayersTest {
         assertEquals(60L, minutesRemaining(prayer.minusMinutes(60), prayer))
         assertEquals(665L, minutesRemaining(prayer.minusMinutes(665), prayer))
     }
+
+    @Test
+    fun remainingTextIsHoursAndMinutes() {
+        assertEquals("4:53", remainingText(293))
+        assertEquals("1:00", remainingText(60))
+        assertEquals("0:05", remainingText(5))
+    }
 }

@@ -12,8 +12,6 @@
     <string name="asr_badge">عَ</string>
     <string name="maghrib_badge">مَ</string>
     <string name="isha_badge">عِ</string>
-    <string name="remaining_minutes">%1$s د</string>
-    <string name="remaining_hours">%1$s س %2$s د</string>
     <string name="next_adhan_description">الأذان القادم: %1$s في %2$s</string>
     <string name="next_prayer_description">صلاة %1$s في %2$s</string>
     <string name="set_location">حدد الموقع</string>
