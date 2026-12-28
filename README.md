@@ -17,7 +17,7 @@ Sample times for Makkah.
 - Each prayer sits on the 12-hour ring at its time. The hour hand moves toward the next one, shown in green.
 - Resize it for more: dial only, dial with times below, or dial with times beside it.
 - Show or hide the hour numbers, second hand, and next prayer.
-- Show the next time, or the time remaining until it. A speaker icon means adhan, a person in prostration means prayer.
+- Show the next time, or the time remaining until it. A megaphone icon means adhan, a praying person means prayer.
 - Set the time from adhan to prayer in minutes, or fix a prayer time such as 13:00 for Dhuhr.
 - Light, dark, or matching the phone.
 - English and Arabic.
