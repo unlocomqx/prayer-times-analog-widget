@@ -73,6 +73,7 @@ class PrayerWidget : AppWidgetProvider() {
                     if (store.showRemaining) remainingText(minutesRemaining(now, time))
                     else time.format(timeFormat(context)),
                     DialRenderer.angle(if (store.showRemaining) now else midpoint(schedule.current.time, time)),
+                    if (store.showRemaining) now.minute * 6f else null,
                 )
             }
             fun render(palette: Palette) =

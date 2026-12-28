@@ -118,4 +118,21 @@ class PrayersTest {
         assertEquals("−1:00", remainingText(60))
         assertEquals("−0:05", remainingText(5))
     }
+
+    @Test
+    fun captionAvoidsTheHands() {
+        for (halfWidth in listOf(70f, 85f)) for (time in 0 until 720) {
+            val hour = time / 2f
+            val minute = time % 60 * 6f
+            val spot = captionSpot(halfWidth, hour, minute)
+            assertTrue("$time", handDistance(spot, halfWidth, hour, 154f) >= 8f)
+            assertTrue("$time", handDistance(spot, halfWidth, minute, 237f) >= 8f)
+        }
+    }
+
+    @Test
+    fun captionStaysPutWithoutMinuteHand() {
+        assertEquals(Side.BOTTOM, captionSpot(85f, 0f, null).side)
+        assertEquals(Side.TOP, captionSpot(85f, 180f, null).side)
+    }
 }

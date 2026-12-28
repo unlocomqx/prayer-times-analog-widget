@@ -12,10 +12,11 @@ import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-data class Caption(val icon: Int, val title: String, val value: String, val hourHand: Float)
+data class Caption(val icon: Int, val title: String, val value: String, val hourHand: Float, val minuteHand: Float?)
 
 object DialRenderer {
     private const val SIZE = 640
@@ -107,17 +108,22 @@ object DialRenderer {
         }
 
         if (caption == null) return bitmap
-        val textTop = if (caption.hourHand in 90f..270f) 0.52f else 1.34f
+        text.textSize = 66f
+        text.typeface = Typeface.DEFAULT_BOLD
+        val valueWidth = text.measureText(caption.value)
         text.color = palette.muted
         text.textSize = 42f
         text.typeface = Typeface.DEFAULT
-        val titleY = CENTER * textTop
+        val halfWidth = max(valueWidth, text.measureText(caption.title) + ICON + ICON_GAP) / 2
+        val spot = captionSpot(halfWidth, caption.hourHand, caption.minuteHand)
+        val centerX = CENTER + spot.x
+        val titleY = CENTER + spot.y - 15f
         val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val shift = (ICON + ICON_GAP) / 2
-        val titleX = if (rtl) CENTER - shift else CENTER + shift
+        val titleX = if (rtl) centerX - shift else centerX + shift
         canvas.drawText(caption.title, titleX, titleY, text)
         val iconOffset = (text.measureText(caption.title) + ICON_GAP) / 2
-        val iconLeft = (if (rtl) CENTER + iconOffset - ICON / 2f else CENTER - iconOffset - ICON / 2f).toInt()
+        val iconLeft = (if (rtl) centerX + iconOffset - ICON / 2f else centerX - iconOffset - ICON / 2f).toInt()
         val iconTop = (titleY - 15f - ICON / 2f).toInt()
         context.getDrawable(caption.icon)!!.mutate().apply {
             setTint(palette.accent)
@@ -127,7 +133,7 @@ object DialRenderer {
         text.color = palette.accent
         text.textSize = 66f
         text.typeface = Typeface.DEFAULT_BOLD
-        canvas.drawText(caption.value, CENTER, CENTER * (textTop + 0.20f), text)
+        canvas.drawText(caption.value, centerX, titleY + 64f, text)
         return bitmap
     }
 
@@ -145,6 +151,40 @@ object DialRenderer {
     private fun point(angle: Float, radius: Float): Pair<Float, Float> {
         val radians = Math.toRadians(angle.toDouble())
         return CENTER + radius * sin(radians).toFloat() to CENTER - radius * cos(radians).toFloat()
+    }
+}
+
+internal enum class Side { TOP, BOTTOM, RIGHT, LEFT }
+
+internal data class Spot(val side: Side, val x: Float, val y: Float)
+
+private const val CAPTION_HALF_HEIGHT = 52f
+private const val CAPTION_EDGE = 232f
+private const val HOUR_HAND = 154f
+private const val MINUTE_HAND = 237f
+private const val HAND_CLEARANCE = 13f
+
+internal fun captionSpot(halfWidth: Float, hourHand: Float, minuteHand: Float?): Spot {
+    val top = Spot(Side.TOP, 0f, -138.6f)
+    val bottom = Spot(Side.BOTTOM, 0f, 123.8f)
+    val vertical = if (hourHand in 90f..270f) listOf(top, bottom) else listOf(bottom, top)
+    if (minuteHand == null) return vertical.first()
+    val sideX = CAPTION_EDGE - halfWidth
+    val spots = vertical + Spot(Side.RIGHT, sideX, 0f) + Spot(Side.LEFT, -sideX, 0f)
+    fun clearance(spot: Spot) = min(
+        handDistance(spot, halfWidth, hourHand, HOUR_HAND),
+        listOf(0f, 3f, 6f).minOf { handDistance(spot, halfWidth, minuteHand + it, MINUTE_HAND) },
+    )
+    return spots.firstOrNull { clearance(it) >= HAND_CLEARANCE } ?: spots.maxBy(::clearance)
+}
+
+internal fun handDistance(spot: Spot, halfWidth: Float, angle: Float, length: Float): Float {
+    val radians = Math.toRadians(angle.toDouble())
+    return (0..40).minOf {
+        val radius = length * it / 40
+        val dx = abs(radius * sin(radians).toFloat() - spot.x) - halfWidth
+        val dy = abs(-radius * cos(radians).toFloat() - spot.y) - CAPTION_HALF_HEIGHT
+        hypot(max(dx, 0f), max(dy, 0f))
     }
 }
 
