@@ -70,6 +70,14 @@ class PrayersTest {
     }
 
     @Test
+    fun listKeepsAdhanTimesWhileWaitingForPrayer() {
+        val today = prayersOn(date, makkah, zone)!!
+        val waiting = scheduleAt(today[1].time, makkah)!!
+        assertEquals(Event.PRAYER, waiting.event)
+        assertEquals(today, waiting.adhans)
+    }
+
+    @Test
     fun defaultAndCustomDelays() {
         val times = prayersOn(date, makkah, zone)!!
         fun delays(settings: Settings) =

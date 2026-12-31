@@ -131,7 +131,7 @@ class PrayerWidget : AppWidgetProvider() {
 
             val itemLayout = if (layout == R.layout.widget_tall) R.layout.item_column else R.layout.item_row
             views.removeAllViews(R.id.list)
-            schedule?.markers?.forEach { entry ->
+            schedule?.adhans?.forEach { entry ->
                 val isTarget = entry.prayer == schedule.target.prayer
                 val item = RemoteViews(context.packageName, itemLayout)
                 item.setTextViewText(R.id.name, context.getString(entry.prayer.label))

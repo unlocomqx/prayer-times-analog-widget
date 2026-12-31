@@ -65,6 +65,7 @@ data class Schedule(
     val target: PrayerAt,
 ) {
     val markers get() = today.map { if (it.prayer == target.prayer) target else it }
+    val adhans get() = today.map { if (it.prayer == next.prayer) next else it }
 }
 
 fun prayersOn(date: LocalDate, settings: Settings, zone: ZoneId): List<PrayerAt>? {
